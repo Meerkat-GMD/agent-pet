@@ -61,11 +61,13 @@ You don't need Node.js: the hooks run through the Agent Pet executable itself.
 
 | Action | Result |
 |---|---|
-| Click the pet or the bubble | Marks the current alert as read (shows the next one, if any) |
+| Click the pet or the bubble | Brings up the window that sent the alert (terminal, VS Code, Antigravity, the Claude app, ...) and marks it as read; the next alert, if any, is shown |
 | Drag the pet | Picks it up (it falls when you let go) |
 | Right-click the pet / tray icon | Menu: connect agents, test alert, sound, run to cursor, launch at login, hide, quit |
 
 Clicks on empty space pass through to the windows behind it.
+
+> **How the window is found:** on Windows, Agent Pet walks up the hook's parent processes to the first one that owns a window. On macOS it activates the app that ran the hook (Terminal, iTerm, VS Code, ...), so it cannot pick a specific tab. Linux does not support this yet.
 
 ## Events
 

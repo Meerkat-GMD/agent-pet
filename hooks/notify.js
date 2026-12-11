@@ -140,7 +140,7 @@ function post(event) {
         path: '/notify',
         method: 'POST',
         headers: { 'content-type': 'application/json', 'content-length': body.length, 'x-agent-pet': '1' },
-        timeout: 1500,
+        timeout: 4000,
       },
       (res) => { res.resume(); res.on('end', resolve); },
     );
@@ -164,6 +164,10 @@ async function main() {
   if (event) {
     event.source = source;
     event.project = projectOf(payload);
+    // Lets the app find the window this agent runs in, so clicking the alert can bring it up.
+    event.pid = process.pid;
+    if (process.env.WT_SESSION) event.wt = true;
+    if (process.env.__CFBundleIdentifier) event.bundleId = process.env.__CFBundleIdentifier;
     await post(event);
   }
 

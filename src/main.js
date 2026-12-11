@@ -6,6 +6,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { HOST, PORT, HEADER } = require('./shared');
 const hooks = require('./hooks-installer');
+const focus = require('./focus');
 const pkg = require('../package.json');
 
 const NOTIFY_SOURCE = path.join(__dirname, '..', 'hooks', 'notify.js');
@@ -226,11 +227,14 @@ function addAlert(ev) {
   }
   send('pet:ring', { kind: a.kind, sound: settings.sound });
   console.log(`[agent-pet] ${a.sourceLabel} / ${a.kind} / ${a.project} / ${a.title}`);
+  return a;
 }
 
 function dismissOne() {
   if (!alerts.length) return;
-  alerts.shift();
+  const a = alerts.shift();
+  // Clicking an alert takes you to the window that sent it.
+  if (a.target) focus.activate(a.target).then((ok) => { if (!ok) console.log(`[agent-pet] could not focus ${a.target.exe || a.target.bundleId || a.target.appPath}`); });
   send('pet:react', 'happy');
   if (alerts.length) push();
   else setState('happy', 1800);
@@ -261,14 +265,26 @@ function startServer() {
         if (body.length > 64 * 1024) req.destroy();
       });
       req.on('end', () => {
+        let ev;
         try {
-          addAlert(JSON.parse(body || '{}'));
-          json(200, { ok: true });
+          ev = JSON.parse(body || '{}');
         } catch (e) {
-          json(400, { ok: false, error: e.message });
+          return json(400, { ok: false, error: e.message });
         }
+        const a = addAlert(ev);
+        // The hook is still alive while it waits for this reply, so its window can be found now.
+        if (!focus.supported || !ev.pid) return json(200, { ok: true });
+        const limit = new Promise((r) => setTimeout(() => r(null), 3000));
+        Promise.race([focus.locate({ pid: ev.pid, wt: ev.wt === true, bundleId: ev.bundleId }), limit])
+          .then((t) => { if (t) a.target = t; })
+          .catch(() => {})
+          .finally(() => json(200, { ok: true, window: Boolean(a.target) }));
       });
       return;
+    }
+    if (process.env.AGENT_PET_DEBUG && req.method === 'POST' && req.url === '/debug/click' && req.headers[HEADER] === '1') {
+      clickPet();
+      return json(200, { ok: true, pending: alerts.length });
     }
     if (process.env.AGENT_PET_DEBUG && req.method === 'GET' && req.url.startsWith('/debug/capture')) {
       win.webContents.capturePage().then((img) => {
@@ -496,13 +512,14 @@ ipcMain.on('pet:hover', (_e, inside) => {
   ignoringMouse = ignore;
   win.setIgnoreMouseEvents(ignore, { forward: true });
 });
-ipcMain.on('pet:click', () => {
+function clickPet() {
   if (alerts.length) dismissOne();
   else {
     send('pet:react', 'poke');
     if (pet.state === 'sleep') setState('idle', 2500);
   }
-});
+}
+ipcMain.on('pet:click', clickPet);
 ipcMain.on('pet:dismiss-all', dismissAll);
 ipcMain.on('pet:drag-start', (_e, p) => {
   pet.grab = { x: Number(p && p.x) || WIN_W / 2, y: Number(p && p.y) || WIN_H - 50 };
@@ -521,6 +538,7 @@ ipcMain.on('pet:ready', () => push());
 app.whenReady().then(() => {
   if (process.platform === 'darwin' && app.dock) app.dock.hide();
   loadSettings();
+  focus.warmUp();
 
   const area = screen.getPrimaryDisplay().workArea;
   pet.x = clampX(area, area.x + area.width * 0.7);
@@ -582,3 +600,4 @@ app.on('second-instance', () => {
 });
 
 app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => focus.stop());
