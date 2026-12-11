@@ -1,0 +1,91 @@
+{
+  "name": "agent-pet",
+  "version": "0.1.0",
+  "description": "화면을 돌아다니다가 Claude Code, Codex, Antigravity의 작업이 끝나거나 질문이 오면 점프하면서 알려 주는 데스크톱 펫",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "install-hooks": "node scripts/install-hooks.js",
+    "uninstall-hooks": "node scripts/install-hooks.js --uninstall",
+    "hooks-status": "node scripts/install-hooks.js --status",
+    "test-alert": "node hooks/notify.js test",
+    "icon": "electron scripts/make-icon.js",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "pack:dir": "electron-builder --dir --publish never"
+  },
+  "build": {
+    "appId": "dev.agentpet.app",
+    "productName": "Agent Pet",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "hooks/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "AgentPet-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "shortcutName": "Agent Pet"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "artifactName": "AgentPet-${version}-${arch}.${ext}",
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility"
+    }
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "keywords": [
+    "desktop-pet",
+    "claude-code",
+    "codex",
+    "antigravity",
+    "notification",
+    "electron",
+    "hooks"
+  ],
+  "homepage": "https://github.com/Meerkat-GMD/agent-pet#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Meerkat-GMD/agent-pet.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Meerkat-GMD/agent-pet/issues"
+  }
+}

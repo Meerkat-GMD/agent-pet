@@ -1,0 +1,130 @@
+<p align="center"><img src="build/icon.png" width="128" alt="Agent Pet"></p>
+
+<h1 align="center">Agent Pet 🌱</h1>
+
+<p align="center">
+A tiny desktop pet that wanders around your screen and <b>runs to your cursor and jumps</b><br>
+when <b>Claude Code · Codex · Antigravity</b> finishes a task or needs your input.<br>
+Windows · macOS
+</p>
+
+<p align="center"><a href="README.md">한국어</a></p>
+
+---
+
+While an AI agent works, it's easy to switch to something else and miss that it's done or waiting for approval. Agent Pet quietly walks along the bottom of your screen and gets your attention the moment an agent needs you.
+
+- **Done** → `!` above its head, a bright chime
+- **Question / approval needed** → `?`, a "ding-ding" chime
+- **Error / stopped** → red speech bubble
+- The leaf and bubble color shows which tool sent the alert: Claude (orange), Codex (purple), Antigravity (blue)
+- The bubble shows the project folder name and a summary of the last message
+- With multiple monitors, it comes to the screen your cursor is on
+
+## Install
+
+### 1. Install the app
+
+Download the file for your OS from [Releases](../../releases).
+
+| OS | File |
+|---|---|
+| Windows | `AgentPet-Setup-x.y.z.exe` |
+| macOS (Apple Silicon) | `AgentPet-x.y.z-arm64.dmg` |
+| macOS (Intel) | `AgentPet-x.y.z-x64.dmg` |
+
+> **macOS:** the app is not signed with an Apple Developer certificate. If macOS says the app "is damaged and can't be opened", move it to `Applications` and run this once:
+>
+> ```bash
+> xattr -cr "/Applications/Agent Pet.app"
+> ```
+
+> **Windows:** if SmartScreen warns you, click `More info` → `Run anyway`.
+
+### 2. Connect your agents
+
+On first launch, Agent Pet detects the installed tools and asks **whether to connect them**. Click the connect button and you're done.
+
+To change it later, open the **tray icon** (menu bar on macOS) or **right-click the pet** → `에이전트 연결` (Connect agents) and toggle each tool.
+
+You don't need Node.js: the hooks run through the Agent Pet executable itself.
+
+### 3. Per-tool notes
+
+| Tool | What to do |
+|---|---|
+| **Claude Code** | Nothing. Restart sessions that were already open. |
+| **Codex** | Codex only runs a new hook after you **trust it once**. Run `codex`, open `/hooks` and trust the `agent-pet` entries. |
+| **Antigravity** | Nothing. Antigravity has no "waiting for approval" event, so only **completion and questions (`ask_question`)** are reported. Keep Antigravity's own notifications on for approvals. |
+
+## Usage
+
+| Action | Result |
+|---|---|
+| Click the pet or the bubble | Marks the current alert as read (shows the next one, if any) |
+| Drag the pet | Picks it up (it falls when you let go) |
+| Right-click the pet / tray icon | Menu: connect agents, test alert, sound, run to cursor, launch at login, hide, quit |
+
+Clicks on empty space pass through to the windows behind it.
+
+## Events
+
+| Tool | Config file | Done | Question / approval | Error |
+|---|---|---|---|---|
+| Claude Code | `~/.claude/settings.json` | `Stop` | `Notification` (permission prompt, idle) | `StopFailure` |
+| Codex | `~/.codex/hooks.json` | `Stop` | `PermissionRequest` | — |
+| Antigravity | `~/.gemini/config/hooks.json` | `Stop` (fully idle) | `PreToolUse: ask_question` | `Stop` (error) |
+
+- Your other hooks are **kept as they are**.
+- The original file is backed up once as `*.agent-pet.bak` before the first change.
+- Disconnecting removes exactly the entries Agent Pet added.
+- Codex's `notify` setting in `config.toml` is left untouched.
+
+## How it works
+
+```
+Claude Code / Codex / Antigravity
+        │  hook (JSON on stdin)
+        ▼
+~/.agent-pet/notify.cmd|sh  →  notify.js  ──POST──▶  127.0.0.1:47321  ──▶  Agent Pet
+```
+
+- The server listens on `127.0.0.1` only and accepts only requests with the `x-agent-pet` header, so web pages can't send fake alerts.
+- If the app isn't running, the hook exits within 1–2 seconds and never delays the agent.
+- When the app is updated or moved, it refreshes the hook launcher path on the next start.
+- To change the port, set `AGENT_PET_PORT` for both the app and the hooks.
+
+## Troubleshooting
+
+- **No alerts:** send a test alert from the tray menu; check the tool is ticked under `에이전트 연결`; restart the agent session (and trust the hooks in Codex `/hooks`); or run `~/.agent-pet/notify.sh test` (Windows: `%USERPROFILE%\.agent-pet\notify.cmd test`).
+- **"Config file error":** the tool's config file isn't valid JSON. Agent Pet won't modify it; fix the file and connect again.
+- **Uninstall completely:** tray menu → `에이전트 연결` → `모두 연결 해제` (Disconnect all), then remove the app.
+
+## Development
+
+Requires Node.js 18+.
+
+```bash
+npm install
+npm start                 # run in dev mode
+npm run install-hooks     # connect hooks from the CLI (--dry-run, --only codex, --status)
+npm run uninstall-hooks
+npm run test-alert
+npm run icon              # regenerate build/icon.png
+npm run dist:win          # Windows installer (dist/)
+npm run dist:mac          # macOS dmg (on macOS)
+```
+
+Pushing a `v*` tag makes GitHub Actions build the Windows and macOS installers and attach them to a Release.
+
+### Adding another agent tool
+
+1. Add a `fromXxx(payload)` mapper in `hooks/notify.js` that returns `{ kind: 'done' | 'question' | 'error', title, message }`.
+2. Add the config location and install/remove logic to `paths().tools` and `TOOLS` in `src/hooks-installer.js`.
+3. Add a label to `SOURCE_LABELS` in `src/main.js` and a color to `ACCENTS` in `src/renderer/pet.js`.
+
+Pull requests welcome!
+
+## License
+
+[MIT](LICENSE)
