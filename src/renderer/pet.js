@@ -1,5 +1,5 @@
 'use strict';
-/* global window, document */
+/* global window, document, Hamster */
 const api = window.pet;
 
 const ACCENTS = {
@@ -12,7 +12,18 @@ const ERROR_ACCENT = '#e5484d';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body;
+// Draw the doodle hamster, then keep its lines gently "boiling" like a hand-drawn animation.
+$('jumper').insertAdjacentHTML('beforeend', Hamster.buildSVG(0));
 const petSvg = $('pet');
+const BOIL = Hamster.variants(3);
+const boilPaths = Array.from(petSvg.querySelectorAll('[data-p]'));
+let boilFrame = 0;
+setInterval(() => {
+  if (document.hidden) return;
+  boilFrame = (boilFrame + 1) % BOIL.length;
+  const frame = BOIL[boilFrame];
+  for (const el of boilPaths) el.setAttribute('d', frame[el.dataset.p]);
+}, 170);
 const bubble = $('bubble');
 const fx = $('fx');
 
@@ -35,7 +46,7 @@ function render(u) {
   document.documentElement.style.setProperty('--accent', accent);
 
   $('b-source').textContent = a.sourceLabel;
-  $('b-project').textContent = a.project ? `📁 ${a.project}` : '';
+  $('b-project').textContent = a.project ? `· ${a.project}` : '';
   $('b-count').textContent = u.count > 1 ? `+${u.count - 1}` : '';
   $('b-title').textContent = a.title;
   $('b-msg').textContent = a.message || '';
@@ -54,8 +65,8 @@ function render(u) {
 api.on('pet:update', render);
 
 // ------------------------------------------------------------ reactions
-function showFx(text) {
-  fx.textContent = text;
+function showFx(type) {
+  fx.innerHTML = Hamster.fx(type);
   fx.classList.remove('show');
   void fx.offsetWidth;
   fx.classList.add('show');
@@ -67,8 +78,13 @@ function squish() {
   setTimeout(() => body.classList.remove('squish'), 400);
 }
 api.on('pet:react', (type) => {
-  if (type === 'happy') { showFx('💖'); squish(); }
-  else if (type === 'poke') { showFx(['♪', '✨', '💤', '❓', '🌱'][Math.floor(Math.random() * 5)]); squish(); }
+  if (type === 'happy') { showFx('heart'); squish(); }
+  else if (type === 'poke') {
+    showFx(Hamster.FX_TYPES[Math.floor(Math.random() * Hamster.FX_TYPES.length)]);
+    squish();
+    body.classList.add('joy');
+    setTimeout(() => body.classList.remove('joy'), 900);
+  }
   else if (type === 'land') squish();
 });
 
@@ -106,6 +122,22 @@ function scheduleBlink() {
     body.classList.add('blink');
     setTimeout(() => body.classList.remove('blink'), 140);
     scheduleBlink();
+
+// ------------------------------------------------------------ idle quirks: glance around, tilt head, twitch an ear, munch
+const QUIRKS = ['look-l', 'look-r', 'look-up', 'tilt', 'twitch', 'munch', 'tilt', 'twitch'];
+function scheduleQuirk() {
+  setTimeout(() => {
+    if (current.state === 'idle' || current.state === 'walk') {
+      const q = QUIRKS[Math.floor(Math.random() * QUIRKS.length)];
+      if (q !== 'tilt' || current.state === 'idle') {
+        body.classList.add(q);
+        setTimeout(() => body.classList.remove(q), q === 'twitch' ? 1050 : 1300);
+      }
+    }
+    scheduleQuirk();
+  }, 3000 + Math.random() * 5000);
+}
+scheduleQuirk();
   }, 2200 + Math.random() * 3500);
 }
 scheduleBlink();

@@ -288,24 +288,41 @@ function startServer() {
 
 // ---------------------------------------------------------------- tray
 function makeTrayIcon() {
-  // Tiny procedurally drawn face (BGRA), so no image assets are needed.
+  // Tiny hamster face drawn procedurally (BGRA, 4x4 supersampled), so no image assets are needed.
   const S = 32;
   const buf = Buffer.alloc(S * S * 4);
-  const put = (x, y, r, g, b, a) => {
-    const i = (y * S + x) * 4;
-    buf[i] = b; buf[i + 1] = g; buf[i + 2] = r; buf[i + 3] = a;
+  const INK = [29, 26, 26], FUR = [244, 177, 131], BELLY = [255, 246, 232], CHEEK = [232, 103, 107];
+  const ell = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+  const sample = (x, y) => {
+    if (ell(x, y, 11.5, 17.5, 2, 2.3) <= 1 || ell(x, y, 20.5, 17.5, 2, 2.3) <= 1) return INK;
+    const ears = [ell(x, y, 7, 8.5, 5, 4.6), ell(x, y, 25, 8.5, 5, 4.6)];
+    const head = ell(x, y, 16, 18.5, 14.6, 12.4);
+    if (head <= 1) {
+      if (head > 0.7) return INK;
+      if (ell(x, y, 16, 24.5, 6.5, 4.5) <= 1) return BELLY;
+      if (ell(x, y, 8.2, 22, 2.6, 1.6) <= 1 || ell(x, y, 23.8, 22, 2.6, 1.6) <= 1) return CHEEK;
+      return FUR;
+    }
+    for (const e of ears) {
+      if (e <= 1) return e > 0.5 ? INK : CHEEK;
+    }
+    return null;
   };
+  const N = 4;
   for (let y = 0; y < S; y++) {
     for (let x = 0; x < S; x++) {
-      const dx = (x + 0.5 - 16) / 14;
-      const dy = (y + 0.5 - 18) / 12.5;
-      const d = dx * dx + dy * dy;
-      const eye = Math.hypot(x + 0.5 - 11.5, y + 0.5 - 17) < 2.2 || Math.hypot(x + 0.5 - 20.5, y + 0.5 - 17) < 2.2;
-      if (d <= 1) {
-        if (eye) put(x, y, 58, 46, 42, 255);
-        else if (d > 0.72) put(x, y, 74, 58, 51, 255);
-        else put(x, y, 255, 244, 230, 255);
+      let r = 0, g = 0, b = 0, a = 0;
+      for (let sy = 0; sy < N; sy++) {
+        for (let sx = 0; sx < N; sx++) {
+          const c = sample(x + (sx + 0.5) / N, y + (sy + 0.5) / N);
+          if (c) { r += c[0]; g += c[1]; b += c[2]; a++; }
+        }
       }
+      if (!a) continue;
+      const i = (y * S + x) * 4;
+      // premultiplied alpha
+      buf[i] = Math.round(b / (N * N)); buf[i + 1] = Math.round(g / (N * N)); buf[i + 2] = Math.round(r / (N * N));
+      buf[i + 3] = Math.round((a / (N * N)) * 255);
     }
   }
   return nativeImage.createFromBitmap(buf, { width: S, height: S, scaleFactor: 2 });

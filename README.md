@@ -1,6 +1,6 @@
 <p align="center"><img src="build/icon.png" width="128" alt="Agent Pet"></p>
 
-<h1 align="center">Agent Pet 🌱</h1>
+<h1 align="center">Agent Pet 🐹</h1>
 
 <p align="center">
 화면을 돌아다니다가 <b>Claude Code · Codex · Antigravity</b>의 작업이 끝나거나 질문이 오면<br>
@@ -17,7 +17,7 @@ AI 에이전트에게 일을 맡겨 두고 다른 작업을 하다 보면, 작�
 - **작업 완료** → 머리 위에 `!`가 뜨고, 밝은 효과음이 납니다
 - **질문 · 승인 요청** → 머리 위에 `?`가 뜨고, 띠링띠링 효과음이 납니다
 - **오류 · 중단** → 빨간 말풍선이 뜹니다
-- 새싹과 말풍선 색으로 어느 도구에서 온 알림인지 구분합니다: Claude(주황) · Codex(보라) · Antigravity(파랑)
+- 머리 위 느낌표와 말풍선 색으로 어느 도구에서 온 알림인지 구분합니다: Claude(주황) · Codex(보라) · Antigravity(파랑)
 - 말풍선에 프로젝트 폴더 이름과 마지막 메시지 요약이 표시됩니다
 - 모니터가 여러 대라도, 알림이 오면 마우스 커서가 있는 화면으로 찾아옵니다
 

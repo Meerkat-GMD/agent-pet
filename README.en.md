@@ -1,6 +1,6 @@
 <p align="center"><img src="build/icon.png" width="128" alt="Agent Pet"></p>
 
-<h1 align="center">Agent Pet 🌱</h1>
+<h1 align="center">Agent Pet 🐹</h1>
 
 <p align="center">
 A tiny desktop pet that wanders around your screen and <b>runs to your cursor and jumps</b><br>
