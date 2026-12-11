@@ -122,25 +122,26 @@ function scheduleBlink() {
     body.classList.add('blink');
     setTimeout(() => body.classList.remove('blink'), 140);
     scheduleBlink();
+  }, 2200 + Math.random() * 3500);
+}
+scheduleBlink();
 
 // ------------------------------------------------------------ idle quirks: glance around, tilt head, twitch an ear, munch
-const QUIRKS = ['look-l', 'look-r', 'look-up', 'tilt', 'twitch', 'munch', 'tilt', 'twitch'];
+// While walking only the eyes and ears move: a tilt or munch would fight the waddle.
+const IDLE_QUIRKS = ['look-l', 'look-r', 'look-up', 'tilt', 'twitch', 'munch', 'tilt', 'twitch'];
+const WALK_QUIRKS = ['look-l', 'look-r', 'look-up', 'twitch'];
 function scheduleQuirk() {
   setTimeout(() => {
-    if (current.state === 'idle' || current.state === 'walk') {
-      const q = QUIRKS[Math.floor(Math.random() * QUIRKS.length)];
-      if (q !== 'tilt' || current.state === 'idle') {
-        body.classList.add(q);
-        setTimeout(() => body.classList.remove(q), q === 'twitch' ? 1050 : 1300);
-      }
+    const list = current.state === 'idle' ? IDLE_QUIRKS : current.state === 'walk' ? WALK_QUIRKS : null;
+    if (list) {
+      const q = list[Math.floor(Math.random() * list.length)];
+      body.classList.add(q);
+      setTimeout(() => body.classList.remove(q), q === 'twitch' ? 1050 : 1300);
     }
     scheduleQuirk();
   }, 3000 + Math.random() * 5000);
 }
 scheduleQuirk();
-  }, 2200 + Math.random() * 3500);
-}
-scheduleBlink();
 
 // ------------------------------------------------------------ mouse: click-through except on the pet/bubble
 let inside = false;

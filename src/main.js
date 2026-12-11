@@ -22,7 +22,7 @@ if (!app.requestSingleInstanceLock()) {
 const WIN_W = 260;
 const WIN_H = 300;
 const TICK_MS = 33;
-const WALK_SPEED = 1.6;
+const WALK_SPEED = 2; // whole pixels per tick, so the window moves in even steps
 const RUN_SPEED = 11;
 const FOLLOW_DISTANCE = 420; // while alerting, run back to the cursor if it gets this far away
 

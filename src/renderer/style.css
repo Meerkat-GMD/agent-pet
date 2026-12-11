@@ -153,10 +153,10 @@ body.munch #jumper { animation: munch 0.24s ease-in-out 4 !important; }
 /* ------------------------------------------------------------ keyframes */
 @keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, 0.965); } }
 @keyframes waddle {
-  0%, 100% { transform: translateY(0) rotate(-4deg); }
-  25% { transform: translateY(-4px) rotate(0deg); }
-  50% { transform: translateY(0) rotate(4deg); }
-  75% { transform: translateY(-4px) rotate(0deg); }
+  0%, 100% { transform: translateY(0) rotate(-2.5deg); }
+  25% { transform: translateY(-2.5px) rotate(0deg); }
+  50% { transform: translateY(0) rotate(2.5deg); }
+  75% { transform: translateY(-2.5px) rotate(0deg); }
 }
 @keyframes step-l { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-2px, -4px); } }
 @keyframes step-r { 0%, 100% { transform: translate(0, -4px); } 50% { transform: translate(2px, 0); } }
