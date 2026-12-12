@@ -204,14 +204,18 @@ function addAlert(ev) {
     title: str(ev.title, 40),
     message: str(ev.message, 180),
     project: str(ev.project, 48),
+    sessionId: str(ev.sessionId, 100),
+    hostSession: str(ev.hostSession, 100),
     at: now(),
   };
   a.sourceLabel = SOURCE_LABELS[a.source] || a.source;
   if (!a.title) a.title = a.kind === 'question' ? '확인이 필요해요' : a.kind === 'error' ? '작업이 중단됐어요' : '작업 완료!';
 
-  // One entry per (tool, project): a newer event replaces the older one,
-  // e.g. "done" after "needs approval" means the approval was already handled.
-  const i = alerts.findIndex((x) => x.source === a.source && x.project === a.project);
+  // One entry per conversation (or per tool and project when the tool doesn't say which):
+  // a newer event replaces the older one, e.g. "done" after "needs approval"
+  // means the approval was already handled.
+  const sameSession = (x) => (x.sessionId && a.sessionId ? x.sessionId === a.sessionId : x.project === a.project);
+  const i = alerts.findIndex((x) => x.source === a.source && sameSession(x));
   if (i >= 0) alerts.splice(i, 1);
   alerts.push(a);
   if (alerts.length > 30) alerts.shift();
@@ -230,14 +234,79 @@ function addAlert(ev) {
   return a;
 }
 
+/** Clicking an alert takes you to the window that sent it, and to its conversation when the app supports that. */
+async function openAlert(a) {
+  if (a.target) {
+    const ok = await focus.activate(a.target);
+    if (!ok) console.log(`[agent-pet] could not focus ${a.target.exe || a.target.bundleId || a.target.appPath}`);
+  }
+  const link = focus.sessionLink(a);
+  if (link) await shell.openExternal(link).catch((e) => console.log(`[agent-pet] could not open ${link}: ${e.message}`));
+}
+
 function dismissOne() {
   if (!alerts.length) return;
   const a = alerts.shift();
-  // Clicking an alert takes you to the window that sent it.
-  if (a.target) focus.activate(a.target).then((ok) => { if (!ok) console.log(`[agent-pet] could not focus ${a.target.exe || a.target.bundleId || a.target.appPath}`); });
+  // Bringing up this window must not count as having seen the other alerts in it
+  // (other tabs or conversations): those need the user to come back to it later.
+  for (const x of alerts) if (focus.isTargetWindow(x.target, a.target)) x.seenAfter = now() + 2500;
+  openAlert(a).catch(() => {});
   send('pet:react', 'happy');
   if (alerts.length) push();
   else setState('happy', 1800);
+}
+
+/** Alerts the user has seen without clicking them go away quietly. */
+function dismissSeen(seen) {
+  if (!seen.length) return;
+  alerts = alerts.filter((x) => !seen.includes(x));
+  for (const a of seen) console.log(`[agent-pet] seen: ${a.sourceLabel} / ${a.project}`);
+  if (alerts.length) push();
+  else if (pet.state === 'alert' || pet.state === 'run') setState('idle', 1500);
+  else push();
+}
+
+/*
+ * An alert counts as seen once the user is working in its window: that window
+ * has been in front for a moment and they typed or moved the mouse after the
+ * alert came in. Merely having the window open when the alert arrives is not
+ * enough, so an alert isn't lost while the user is away from the computer.
+ * Apps with many conversations in one window (Claude app, Codex app) need the
+ * user to switch to that window after the alert: being in it on another
+ * conversation doesn't mean they saw this one.
+ */
+const SEEN_POLL_MS = 700;
+const SEEN_DWELL_MS = 1000;
+const seenWatch = { busy: false, fgKey: '', fgSince: 0 };
+
+async function checkSeen() {
+  if (!alerts.some((a) => a.target)) { seenWatch.fgKey = ''; return; }
+  if (seenWatch.busy) return;
+  seenWatch.busy = true;
+  try {
+    const fg = await focus.foreground();
+    if (!fg) return;
+    const t = now();
+    const key = `${fg.hwnd}:${fg.pid}`;
+    if (key !== seenWatch.fgKey) {
+      // First look since watching started: we don't know when the user got to this window.
+      seenWatch.fgSince = seenWatch.fgKey ? t : 0;
+      seenWatch.fgKey = key;
+      return;
+    }
+    if (t - seenWatch.fgSince < SEEN_DWELL_MS) return;
+    const inputAt = t - fg.idleMs;
+    if (inputAt < seenWatch.fgSince - 500) return; // no input since switching to this window
+    dismissSeen(alerts.filter((a) => a.target
+      && inputAt > a.at
+      && focus.isTargetWindow(a.target, fg)
+      && (!a.seenAfter || seenWatch.fgSince > a.seenAfter)
+      && (!focus.sessionLink(a) || seenWatch.fgSince > a.at)));
+  } catch (_) {
+    /* best effort */
+  } finally {
+    seenWatch.busy = false;
+  }
 }
 
 function dismissAll() {
@@ -551,6 +620,7 @@ app.whenReady().then(() => {
   if (process.platform === 'darwin' && app.dock) app.dock.hide();
   loadSettings();
   focus.warmUp();
+  if (process.platform === 'win32') setInterval(checkSeen, SEEN_POLL_MS);
 
   const area = screen.getPrimaryDisplay().workArea;
   pet.x = clampX(area, area.x + area.width * 0.7);

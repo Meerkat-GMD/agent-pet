@@ -61,13 +61,16 @@ You don't need Node.js: the hooks run through the Agent Pet executable itself.
 
 | Action | Result |
 |---|---|
-| Click the pet or the bubble | Brings up the window that sent the alert (terminal, VS Code, Antigravity, the Claude app, ...) and marks it as read; the next alert, if any, is shown |
+| Click the pet or the bubble | Brings up the window that sent the alert (terminal, VS Code, Antigravity, the Claude app, ...) and marks it as read. In the Claude and Codex apps it also **opens that conversation**. The next alert, if any, is shown |
+| Go to the alert's window yourself | The alert goes away once you type or move the mouse in that window (Windows). For apps with many conversations in one window (Claude app, Codex app) you need to switch to that window after the alert came in |
 | Drag the pet | Picks it up (it falls when you let go) |
 | Right-click the pet / tray icon | Menu: connect agents, test alert, sound, run to cursor, launch at login, hide, quit |
 
 Clicks on empty space pass through to the windows behind it.
 
 > **How the window is found:** on Windows, Agent Pet walks up the hook's parent processes to the first one that owns a window. On macOS it activates the app that ran the hook (Terminal, iTerm, VS Code, ...), so it cannot pick a specific tab. Linux does not support this yet.
+>
+> **Opening the session:** the Claude desktop app is sent `claude://code/continue?session=local_…` and the Codex desktop app `codex://threads/<thread id>`. Terminal tabs and Antigravity conversations can't be picked; only their window comes up.
 
 ## Events
 

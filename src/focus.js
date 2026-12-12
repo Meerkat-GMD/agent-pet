@@ -12,6 +12,11 @@
  *     it (Terminal, iTerm, VS Code, ...); otherwise walk `ps` up to a .app bundle.
  *     Activating is `open -b <id>` / `open -a <app>`.
  *   - Linux: not supported yet (clicking just dismisses the alert).
+ *
+ * For apps that hold many conversations in one window (the Claude desktop app,
+ * the Codex app) a deep link then opens the exact session; see sessionLink().
+ * On Windows, foreground() tells which window the user is in, so an alert can
+ * go away once the user opens that window on their own.
  */
 const { spawn, execFile } = require('child_process');
 
@@ -47,6 +52,18 @@ public static class AgentPetFocus {
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+
+  // "<hwnd> <pid> <ms since the last keyboard/mouse input>" of the window the user is in.
+  public static string Foreground() {
+    IntPtr h = GetForegroundWindow();
+    uint pid = 0;
+    if (h != IntPtr.Zero) GetWindowThreadProcessId(h, out pid);
+    var li = new LASTINPUTINFO(); li.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO));
+    uint idle = GetLastInputInfo(ref li) ? unchecked((uint)Environment.TickCount - li.dwTime) : uint.MaxValue;
+    return h.ToInt64() + " " + pid + " " + idle;
+  }
 
   // First real app window (visible, titled, not owned, not a tool window) of every process.
   static Dictionary<uint, IntPtr> AppWindows() {
@@ -142,6 +159,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'locate' { $r = [AgentPetFocus]::Locate([uint32]$p[1]) }
       'byname' { $r = [AgentPetFocus]::ByName($p[1]) }
       'focus'  { $r = [AgentPetFocus]::Focus([int64]$p[1], [uint32]$p[2]) }
+      'fg'     { $r = [AgentPetFocus]::Foreground() }
       default  { $r = 'unknown' }
     }
   } catch { $r = 'error' }
@@ -260,6 +278,50 @@ async function activate(target) {
   return false;
 }
 
+/**
+ * Windows: the window the user is in and how long ago they last touched the
+ * keyboard or mouse -> { hwnd, pid, idleMs } or null. Elsewhere: null.
+ */
+async function foreground() {
+  if (process.platform !== 'win32') return null;
+  const m = /^(-?\d+) (\d+) (\d+)$/.exec(await ask('fg', 1500));
+  return m ? { hwnd: m[1], pid: Number(m[2]), idleMs: Number(m[3]) } : null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CLAUDE_HOST_SESSION = /^local_[A-Za-z0-9-]{1,64}$/;
+
+/** Is the target window the Codex desktop app (and not a terminal running the Codex CLI)? */
+function isCodexApp(target) {
+  if (!target) return false;
+  if (target.exe) return target.exe === 'chatgpt.exe' || target.exe === 'codex.exe';
+  return /openai|codex|chatgpt/i.test(`${target.bundleId || ''} ${target.appPath || ''}`);
+}
+
+/**
+ * Deep link that opens the alert's own conversation, or null when its app has
+ * none (terminals, IDEs, Antigravity): then only the window is brought up.
+ *   Claude desktop app: claude://code/continue?session=local_...
+ *   Codex desktop app:  codex://threads/<thread id>
+ */
+function sessionLink(alert) {
+  if (!alert) return null;
+  if (alert.source === 'claude' && CLAUDE_HOST_SESSION.test(alert.hostSession || '')) {
+    return `claude://code/continue?session=${alert.hostSession}`;
+  }
+  if (alert.source === 'codex' && UUID.test(alert.sessionId || '') && isCodexApp(alert.target)) {
+    return `codex://threads/${alert.sessionId.toLowerCase()}`;
+  }
+  return null;
+}
+
+/** Same window, or another window of the same process (e.g. a second VS Code window). */
+function isTargetWindow(target, fg) {
+  if (!target || !fg) return false;
+  if (String(target.hwnd) === fg.hwnd) return true;
+  return Number(target.pid) > 0 && Number(target.pid) === fg.pid;
+}
+
 /** Start the Windows helper early so the first alert does not pay its start-up time. */
 function warmUp() {
   if (process.platform === 'win32') startHelper();
@@ -269,4 +331,7 @@ function stop() {
   if (helper) { try { helper.proc.kill(); } catch (_) { /* gone */ } helper = null; }
 }
 
-module.exports = { locate, activate, warmUp, stop, supported: process.platform === 'win32' || process.platform === 'darwin' };
+module.exports = {
+  locate, activate, foreground, sessionLink, isTargetWindow, warmUp, stop,
+  supported: process.platform === 'win32' || process.platform === 'darwin',
+};

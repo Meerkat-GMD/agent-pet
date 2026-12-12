@@ -168,6 +168,11 @@ async function main() {
     event.pid = process.pid;
     if (process.env.WT_SESSION) event.wt = true;
     if (process.env.__CFBundleIdentifier) event.bundleId = process.env.__CFBundleIdentifier;
+    // Which conversation it was, so a click can open that session and not just the app.
+    if (typeof payload.session_id === 'string') event.sessionId = payload.session_id.slice(0, 100);
+    if (source === 'claude' && process.env.CLAUDE_CODE_HOST_SESSION_ID) {
+      event.hostSession = String(process.env.CLAUDE_CODE_HOST_SESSION_ID).slice(0, 100); // Claude desktop app
+    }
     await post(event);
   }
 
