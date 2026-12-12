@@ -379,8 +379,17 @@ function showResults(title, results, connecting) {
   });
 }
 
-function connectTools(ids) {
-  showResults('에이전트 연결', hooks.install({ ids, runtime: hookRuntime(), notifySource: NOTIFY_SOURCE }), true);
+async function connectTools(ids) {
+  const results = await hooks.connect({ ids, runtime: hookRuntime(), notifySource: NOTIFY_SOURCE });
+  showResults('에이전트 연결', results, true);
+}
+
+/** Codex skips hooks nobody has trusted yet, and a changed hooks.json can make them untrusted again. */
+async function keepCodexTrusted() {
+  const codex = hooks.status().find((s) => s.id === 'codex');
+  if (!codex || !codex.installed) return;
+  const t = await hooks.trustCodex();
+  console.log(`[agent-pet] codex hook trust: ${t.message}`);
 }
 
 function disconnectTools(ids) {
@@ -395,13 +404,13 @@ function connectionMenu(st) {
       type: 'checkbox',
       checked: s.installed,
       enabled: s.detected && !s.error,
-      click: () => (s.installed ? disconnectTools([s.id]) : connectTools([s.id])),
+      click: () => (s.installed ? disconnectTools([s.id]) : connectTools([s.id]).catch((e) => console.error(e))),
     })),
     { type: 'separator' },
     {
       label: '설치된 도구 모두 연결',
       enabled: detected.some((s) => !s.installed && !s.error),
-      click: () => connectTools(detected.map((s) => s.id)),
+      click: () => connectTools(detected.map((s) => s.id)).catch((e) => console.error(e)),
     },
     {
       label: '모두 연결 해제',
@@ -429,6 +438,9 @@ async function firstRunSetup() {
       '',
       '연결하면 작업이 끝나거나 질문이 생겼을 때 캐릭터가 점프하면서 알려 줍니다.',
       '각 도구의 설정 파일에 훅을 추가하고, 기존 설정은 그대로 유지하며 백업도 만들어 둡니다.',
+      ...(candidates.some((s) => s.id === 'codex')
+        ? ['Codex는 새 훅을 승인해야 실행하므로, Agent Pet이 추가한 훅만 Codex에서 승인 상태로 등록합니다.']
+        : []),
       '나중에 트레이 메뉴의 "에이전트 연결"에서 언제든 바꿀 수 있습니다.',
     ].join('\n'),
     buttons: ['연결하기', '나중에'],
@@ -437,7 +449,7 @@ async function firstRunSetup() {
   });
   settings.setupDone = true;
   saveSettings();
-  if (response === 0) connectTools(candidates.map((s) => s.id));
+  if (response === 0) await connectTools(candidates.map((s) => s.id));
 }
 
 // ---------------------------------------------------------------- menu
@@ -589,7 +601,9 @@ app.whenReady().then(() => {
   if (app.isPackaged) {
     try { hooks.refreshLauncher({ runtime: hookRuntime(), notifySource: NOTIFY_SOURCE }); } catch (e) { console.error(e); }
   }
-  setTimeout(() => firstRunSetup().catch((e) => console.error(e)), 1500);
+  setTimeout(() => firstRunSetup()
+    .then(() => keepCodexTrusted())
+    .catch((e) => console.error(e)), 1500);
 });
 
 app.on('second-instance', () => {

@@ -40,11 +40,13 @@ if (has('--status')) {
   print(installer.uninstall({ ids, dry }));
 } else {
   console.log(`Agent Pet 훅 설치${dry ? ' (dry run: 아무것도 변경하지 않음)' : ''}`);
-  print(installer.install({
+  installer.connect({
     ids,
     dry,
     runtime: { exe: process.execPath, runAsNode: false },
     notifySource: path.join(__dirname, '..', 'hooks', 'notify.js'),
-  }));
-  if (!dry) console.log('완료. 이미 열려 있는 에이전트 세션은 다시 시작해야 새 훅이 적용됩니다.');
+  }).then((results) => {
+    print(results);
+    if (!dry) console.log('완료. 이미 열려 있는 에이전트 세션은 다시 시작해야 새 훅이 적용됩니다.');
+  });
 }

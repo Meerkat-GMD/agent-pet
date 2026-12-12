@@ -54,7 +54,7 @@ Node.js는 따로 설치하지 않아도 됩니다. 훅은 Agent Pet 앱 자체�
 | 도구 | 해야 할 일 |
 |---|---|
 | **Claude Code** | 없음. 이미 열려 있는 세션은 다시 시작해야 적용됩니다. |
-| **Codex** | Codex는 보안을 위해 새 훅을 **처음 한 번 신뢰**해야 실행합니다. `codex`를 실행하고 `/hooks`에서 `agent-pet` 항목을 신뢰(trust)해 주세요. |
+| **Codex** | 따로 할 일은 없습니다. Codex는 보안을 위해 새 훅을 **한 번 승인(trust)**해야 실행하는데, 연결할 때 Agent Pet이 Codex를 통해 **자신이 추가한 훅만** 승인해 둡니다. 자동 승인에 실패하면 안내가 뜹니다: 그때는 `codex`(PowerShell에서는 `codex.cmd`)를 실행하고 `/hooks`에서 `agent-pet` 항목을 직접 승인해 주세요. |
 | **Antigravity** | 없음. 단, Antigravity에는 "승인 대기" 이벤트가 없어서 **작업 완료와 질문(`ask_question`)만** 알려 줍니다. 승인 대기 알림이 필요하면 Antigravity 자체 알림도 함께 켜 두세요. |
 
 ## 사용법
@@ -80,7 +80,8 @@ Node.js는 따로 설치하지 않아도 됩니다. 훅은 Agent Pet 앱 자체�
 - 기존에 설정해 둔 다른 훅은 **그대로 유지**됩니다.
 - 처음 수정하기 전에 원본을 `*.agent-pet.bak`으로 백업합니다.
 - 연결을 해제하면 Agent Pet이 추가한 항목만 정확히 제거됩니다.
-- Codex의 `config.toml`에 있는 `notify` 설정은 건드리지 않습니다.
+- Codex의 `config.toml`에는 Agent Pet 훅의 승인 기록(`[hooks.state]`)만 추가합니다. 이 기록은 `codex app-server`를 통해 Codex가 직접 씁니다. `notify` 설정과 다른 훅의 승인 상태는 건드리지 않습니다.
+- 앱을 시작할 때마다 Codex 훅의 승인 상태를 확인하고, `hooks.json`이 바뀌어 승인이 풀린 Agent Pet 훅을 다시 승인합니다.
 
 ## 동작 방식
 
@@ -101,7 +102,7 @@ Claude Code / Codex / Antigravity
 - **알림이 안 와요**
   1. 트레이 메뉴 → `테스트 알림 보내기`로 캐릭터가 반응하는지 확인합니다.
   2. 트레이 메뉴 → `에이전트 연결`에서 해당 도구가 체크되어 있는지 확인합니다.
-  3. 에이전트 세션을 다시 시작합니다. (Codex는 `/hooks`에서 신뢰했는지 확인)
+  3. 에이전트 세션을 다시 시작합니다. (Codex는 `/hooks`에서 `agent-pet` 항목이 승인되어 있는지 확인)
   4. 터미널에서 직접 보내 볼 수도 있습니다: `~/.agent-pet/notify.sh test` (Windows: `%USERPROFILE%\.agent-pet\notify.cmd test`)
 - **설정 파일 오류로 표시돼요**: 해당 도구의 설정 파일이 올바른 JSON이 아닙니다. Agent Pet은 이 경우 파일을 수정하지 않습니다. 파일을 고친 뒤 다시 연결해 주세요.
 - **완전히 제거하고 싶어요**: 트레이 메뉴 → `에이전트 연결` → `모두 연결 해제`를 누른 뒤 앱을 삭제합니다.
@@ -133,6 +134,7 @@ git push origin v0.1.0
 ```
 src/main.js               창 · 이동 상태 머신 · 로컬 알림 서버 · 트레이 메뉴 · 첫 실행 안내
 src/hooks-installer.js    도구별 훅 설치/제거 (앱과 CLI가 함께 사용)
+src/codex-trust.js        codex app-server로 Agent Pet의 Codex 훅을 승인
 src/preload.js            렌더러와 통신하는 IPC 브리지 (허용된 채널만)
 src/renderer/             캐릭터 SVG · CSS 애니메이션 · 말풍선 · 효과음(WebAudio)
 hooks/notify.js           각 도구의 훅 데이터를 알림으로 변환해서 앱에 전달

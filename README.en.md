@@ -54,7 +54,7 @@ You don't need Node.js: the hooks run through the Agent Pet executable itself.
 | Tool | What to do |
 |---|---|
 | **Claude Code** | Nothing. Restart sessions that were already open. |
-| **Codex** | Codex only runs a new hook after you **trust it once**. Run `codex`, open `/hooks` and trust the `agent-pet` entries. |
+| **Codex** | Nothing. Codex only runs a new hook after it has been **trusted once**; when connecting, Agent Pet asks Codex to trust **only the hooks it added**. If that fails you'll see a notice: run `codex` (`codex.cmd` in PowerShell), open `/hooks` and trust the `agent-pet` entries yourself. |
 | **Antigravity** | Nothing. Antigravity has no "waiting for approval" event, so only **completion and questions (`ask_question`)** are reported. Keep Antigravity's own notifications on for approvals. |
 
 ## Usage
@@ -80,7 +80,8 @@ Clicks on empty space pass through to the windows behind it.
 - Your other hooks are **kept as they are**.
 - The original file is backed up once as `*.agent-pet.bak` before the first change.
 - Disconnecting removes exactly the entries Agent Pet added.
-- Codex's `notify` setting in `config.toml` is left untouched.
+- In Codex's `config.toml`, only the trust records for Agent Pet's hooks (`[hooks.state]`) are added, written by Codex itself through `codex app-server`. The `notify` setting and other hooks' trust are left untouched.
+- On every start the app checks the Codex hooks and re-trusts Agent Pet's hooks if a change to `hooks.json` made them untrusted.
 
 ## How it works
 
@@ -98,7 +99,7 @@ Claude Code / Codex / Antigravity
 
 ## Troubleshooting
 
-- **No alerts:** send a test alert from the tray menu; check the tool is ticked under `에이전트 연결`; restart the agent session (and trust the hooks in Codex `/hooks`); or run `~/.agent-pet/notify.sh test` (Windows: `%USERPROFILE%\.agent-pet\notify.cmd test`).
+- **No alerts:** send a test alert from the tray menu; check the tool is ticked under `에이전트 연결`; restart the agent session (and check the `agent-pet` hooks are trusted in Codex `/hooks`); or run `~/.agent-pet/notify.sh test` (Windows: `%USERPROFILE%\.agent-pet\notify.cmd test`).
 - **"Config file error":** the tool's config file isn't valid JSON. Agent Pet won't modify it; fix the file and connect again.
 - **Uninstall completely:** tray menu → `에이전트 연결` → `모두 연결 해제` (Disconnect all), then remove the app.
 

@@ -20,6 +20,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { trustCodexHooks } = require('./codex-trust');
 
 const IS_WIN = process.platform === 'win32';
 const MARK = '/.agent-pet/';
@@ -163,7 +164,6 @@ const TOOLS = {
       return data;
     },
     events: 'Stop, PermissionRequest',
-    note: 'Codex는 새 훅을 처음 한 번 신뢰해야 실행합니다. codex를 실행하고 /hooks에서 agent-pet 항목을 신뢰(trust)해 주세요.',
   },
   antigravity: {
     installed(file) {
@@ -241,6 +241,32 @@ function uninstall({ ids = TOOL_IDS, home, dry = false } = {}) {
   return results;
 }
 
+const CODEX_MANUAL = 'codex를 실행하고 /hooks에서 agent-pet 항목을 신뢰(trust)해 주세요. (Windows PowerShell에서는 codex.cmd로 실행하세요.)';
+
+/**
+ * Codex runs a new hook only after it has been trusted once. Trust our own
+ * Codex hooks through Codex itself (see codex-trust.js).
+ * -> { ok, trusted, already, message, note? }
+ */
+async function trustCodex({ home } = {}) {
+  const t = await trustCodexHooks({ hooksFile: paths(home).tools.codex.file, home });
+  if (!t.ok) t.note = `Codex 훅을 자동으로 승인하지 못했습니다 (${t.message}). ${CODEX_MANUAL}`;
+  return t;
+}
+
+/** install() followed by Codex hook approval. Same arguments and results as install(). */
+async function connect(opts) {
+  const results = install(opts);
+  const codex = results.find((r) => r.id === 'codex' && r.ok && !r.skipped);
+  if (codex && !opts.dry) {
+    const t = await trustCodex({ home: opts.home });
+    codex.trust = t;
+    if (t.ok) codex.message += ` (Codex 승인: ${t.message})`;
+    else codex.note = t.note;
+  }
+  return results;
+}
+
 /** Keep ~/.agent-pet up to date when the app is updated or moved. */
 function refreshLauncher({ runtime, notifySource, home }) {
   const P = paths(home);
@@ -249,4 +275,4 @@ function refreshLauncher({ runtime, notifySource, home }) {
   return true;
 }
 
-module.exports = { TOOL_IDS, paths, status, install, uninstall, refreshLauncher, hookCommand };
+module.exports = { TOOL_IDS, paths, status, install, connect, trustCodex, uninstall, refreshLauncher, hookCommand };
