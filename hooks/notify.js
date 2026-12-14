@@ -11,6 +11,7 @@
  * and only prints what the calling tool requires (Antigravity needs a decision).
  * If the pet app isn't running, it silently does nothing.
  */
+const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
@@ -81,6 +82,51 @@ function fromClaude(p) {
   return null;
 }
 
+/**
+ * The session_meta record Codex writes as the first line of a session's
+ * transcript, or null when it can't be read. Only the first line is read: the
+ * rest of the file can be large.
+ */
+function codexSessionMeta(transcriptPath) {
+  if (typeof transcriptPath !== 'string' || !transcriptPath) return null;
+  let fd;
+  try {
+    fd = fs.openSync(transcriptPath, 'r');
+    const chunk = Buffer.alloc(64 * 1024);
+    const parts = [];
+    for (let pos = 0, total = 0; total < 2 * 1024 * 1024;) {
+      const n = fs.readSync(fd, chunk, 0, chunk.length, pos);
+      if (n <= 0) break;
+      const nl = chunk.subarray(0, n).indexOf(10);
+      parts.push(Buffer.from(chunk.subarray(0, nl >= 0 ? nl : n)));
+      if (nl >= 0) break;
+      pos += n;
+      total += n;
+    }
+    const first = JSON.parse(Buffer.concat(parts).toString('utf8'));
+    return first && first.type === 'session_meta' && first.payload ? first.payload : null;
+  } catch (_) {
+    return null;
+  } finally {
+    if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* ignore */ }
+  }
+}
+
+/**
+ * True for Codex sessions the user didn't start themselves: sub-agents that a
+ * session spawned, and non-interactive `codex exec` runs (scripts and agents use
+ * these to farm out work, e.g. one run per generated image). Their "done" would
+ * otherwise arrive once per worker. Unknown -> false, so alerts are never lost.
+ */
+function isCodexWorker(p) {
+  if (p.agent_id || p.agent_type) return true;
+  const meta = codexSessionMeta(p.transcript_path);
+  if (!meta) return false;
+  if (meta.thread_source === 'subagent') return true;
+  if (meta.source && typeof meta.source === 'object' && meta.source.subagent) return true;
+  return meta.originator === 'codex_exec';
+}
+
 function fromCodex(p) {
   // Legacy `notify = [...]` payload (hyphenated keys)
   if (p.type === 'agent-turn-complete') {
@@ -92,6 +138,8 @@ function fromCodex(p) {
   const ev = p.hook_event_name;
   if (ev === 'Stop') {
     if (p.stop_hook_active) return null;
+    // Approval requests still come through: a worker waiting on one is stuck until the user answers.
+    if (isCodexWorker(p)) return null;
     return { kind: 'done', title: '작업 완료!', message: short(p.last_assistant_message) };
   }
   if (ev === 'PermissionRequest') {
